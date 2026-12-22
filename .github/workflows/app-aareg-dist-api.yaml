@@ -54,7 +54,7 @@ jobs:
   deploy-prod:
     name: Deploy to NAIS prod-gcp
     needs: build_and_push
-    if: github.event_name == 'schedule' || github.ref == 'refs/heads/main' || github.event.inputs.environment == 'p' || github.event.inputs.environment == 'all'
+    if: vars.AAREG_DIST_SERVICES_PROD_READY == 'true' && (github.event_name == 'schedule' || github.ref == 'refs/heads/main' || github.event.inputs.environment == 'p' || github.event.inputs.environment == 'all')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -71,7 +71,7 @@ jobs:
   deploy-dev:
     name: Deploy to NAIS dev-gcp (Q2)
     needs: build_and_push
-    if: github.event_name == 'schedule' || github.ref == 'refs/heads/main' || github.event.inputs.environment == 'dev' || github.event.inputs.environment == 'all'
+    if: vars.AAREG_DIST_SERVICES_Q2_READY == 'true' && (github.event_name == 'schedule' || github.ref == 'refs/heads/main' || github.event.inputs.environment == 'dev' || github.event.inputs.environment == 'all')
     runs-on: ubuntu-latest
     permissions:
       contents: read

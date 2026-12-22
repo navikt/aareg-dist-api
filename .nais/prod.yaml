@@ -24,7 +24,7 @@ spec:
         - application: logging
           namespace: nais-system
       external:
-        - host: aareg-dist-mottak.prod-fss-pub.nais.io
+        - host: aareg-services.prod-fss-pub.nais.io
 
   env:
     - name: STACK
@@ -57,10 +57,10 @@ spec:
     - name: APP_URL_ENTRA_TOKEN_ENDPOINT
       value: https://login.microsoftonline.com/62366534-1ec3-4962-8869-9b5535279d0b/oauth2/v2.0/token
 
-    - name: APP_URL_AAREG_DIST_MOTTAK
-      value: https://aareg-dist-mottak.prod-fss-pub.nais.io/api
-    - name: APP_SCOPE_AAREG_DIST_MOTTAK
-      value: api://prod-fss.arbeidsforhold.aareg-dist-mottak/.default
+    - name: APP_URL_AAREG_SERVICES
+      value: https://aareg-services.prod-fss-pub.nais.io
+    - name: APP_SCOPE_AAREG_SERVICES
+      value: api://prod-fss.arbeidsforhold.aareg-services-nais/.default
 
   image: {{image}}
   port: 8080

@@ -1,4 +1,12 @@
 <settings>
+    <servers>
+        <server>
+            <id>aareg-services-packages</id>
+            <username>${env.GITHUB_ACTOR}</username>
+            <password>${env.ACCESS_TOKEN}</password>
+        </server>
+    </servers>
+
     <profiles>
         <profile>
             <id>github</id>

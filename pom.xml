@@ -17,6 +17,7 @@
     <properties>
 
         <java.version>25</java.version>
+        <aareg-kontrakter-v2.version>1.2.0</aareg-kontrakter-v2.version>
 
         <!-- dist-libs/common -->
         <logback-syslog4j.version>1.0.0</logback-syslog4j.version>
@@ -41,6 +42,16 @@
     </properties>
 
     <dependencies>
+        <dependency>
+            <groupId>no.nav.aareg</groupId>
+            <artifactId>aareg-kontrakter-v2</artifactId>
+            <version>${aareg-kontrakter-v2.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>no.nav.aareg</groupId>
+            <artifactId>aareg-kontrakter-v2-jackson</artifactId>
+            <version>${aareg-kontrakter-v2.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
@@ -186,6 +197,10 @@
     </build>
 
     <repositories>
+        <repository>
+            <id>aareg-services-packages</id>
+            <url>https://maven.pkg.github.com/navikt/aareg-services</url>
+        </repository>
         <!-- Skal brukes hvis bygget kjøres fra en Github Action -->
         <repository>
             <id>github-package-registry-navikt</id>

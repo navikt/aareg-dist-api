@@ -7,6 +7,22 @@ GET {{token_ingress}}/token
 
 ###
 
+# Dette GraphQL-kallet bruker Maskinporten som før. I den nye flyten henter
+# dist-API alle sider fra aareg-services med Entra-maskintoken. Dist-API
+# beholder tilgangskontroll, adressebeskyttelse og audit.
+# Dist-API ber bare om de valgfrie feltgruppene som GraphQL-spørringen
+# velger, også når feltene ligger i fragmenter eller bruker alias.
+#
+# Arbeidsforhold med sluttdato i dag er AKTIV ut sluttdatoen og AVSLUTTET
+# fra neste dag. Før migreringen regnet mottak dem som AVSLUTTET på
+# sluttdatoen. Eksempelet søker etter begge statusene.
+#
+# Før deploy: Bekreft at kontraktpakkene i versjon 1.2.0 kan lastes ned
+# fra pakkeregisteret, og at dist-søket fungerer med dist-APIs Entra-token
+# i målmiljøet. I Q2 bruker dist-API appnavnet `aareg-dist-api-q2` i `dev-gcp`.
+# Når dette er bekreftet, sett AAREG_DIST_SERVICES_Q2_READY eller
+# AAREG_DIST_SERVICES_PROD_READY til true for det aktuelle miljøet.
+
 # @name GraphQL-endpoint
 POST {{ingress}}/graphql
 Authorization: {{bearer_token}}
@@ -22,6 +38,3 @@ Content-Type: application/json
         client.assert(response.status === 200, "Response status is not 200");
     });
 %}
-
-
-
