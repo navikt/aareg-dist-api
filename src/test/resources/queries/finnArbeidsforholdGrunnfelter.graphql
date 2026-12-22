@@ -1,0 +1,8 @@
+query($finnArbeidsforholdVariabler: FinnArbeidsforholdVariabler) {
+    finnArbeidsforhold(finnArbeidsforholdVariabler: $finnArbeidsforholdVariabler) {
+        arbeidsforhold {
+            id
+            arbeidstaker { ident }
+        }
+    }
+}

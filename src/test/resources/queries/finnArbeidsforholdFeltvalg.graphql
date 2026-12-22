@@ -1,0 +1,16 @@
+query($finnArbeidsforholdVariabler: FinnArbeidsforholdVariabler) {
+    finnArbeidsforhold(finnArbeidsforholdVariabler: $finnArbeidsforholdVariabler) {
+        arbeidsforhold {
+            id
+            ...ValgfrieFelt
+            permitteringer @skip(if: true) { id }
+        }
+        andreTreff: arbeidsforhold {
+            utenlandsopphold { rapporteringsmaaned }
+        }
+    }
+}
+
+fragment ValgfrieFelt on Arbeidsforhold {
+    fravaer: permisjoner { id }
+}

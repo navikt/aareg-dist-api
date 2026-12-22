@@ -19,6 +19,12 @@ public class AuditLogger {
 
     private static final Logger AUDIT_LOGGER = LoggerFactory.getLogger("auditLogger");
 
+    public void loggUtlevering(Auditelement auditelement) {
+        var epochInMillis = now().toEpochMilli();
+        auditelement.getArbeidstakeridentifikatorer().forEach(arbeidstakerId ->
+                AUDIT_LOGGER.info(lagAuditmelding(arbeidstakerId, auditelement, true, INFO, epochInMillis)));
+    }
+
     public void loggTilgang(Auditelement auditelement, List<Tilgang> tilganger) {
         var epochInMillis = now().toEpochMilli();
         auditelement.getArbeidstakeridentifikatorer().forEach(arbeidstakerId -> {
@@ -126,7 +132,7 @@ public class AuditLogger {
     }
 
     private static @Nullable Tilgang getTargetTilgang(String arbeidstakerId, List<Tilgang> tilganger) {
-        return tilganger.stream().filter(t -> t.arbeidstakerIdentifkator().equals(arbeidstakerId)).findFirst().orElse(null);
+        return tilganger.stream().filter(t -> arbeidstakerId.equals(t.arbeidstakerIdentifkator())).findFirst().orElse(null);
     }
 
     private String finnRequester(Auditelement auditelement) {

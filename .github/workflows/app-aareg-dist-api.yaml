@@ -39,8 +39,8 @@ jobs:
       - name: Build
         env:
           GITHUB_ACTOR: ${{ github.actor }}
-          ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
-        run: mvn clean package --also-make --threads=2 --batch-mode --settings maven-settings.xml
+          READER_TOKEN: ${{ secrets.READER_TOKEN }}
+        run: mvn clean verify --also-make --threads=2 --batch-mode --settings maven-settings.xml
       - uses: nais/docker-build-push@v0
         id: docker-push
         with:

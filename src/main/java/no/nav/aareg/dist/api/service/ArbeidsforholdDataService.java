@@ -5,19 +5,23 @@ import lombok.RequiredArgsConstructor;
 import no.nav.aareg.dist.api.audit.AuditLogger;
 import no.nav.aareg.dist.api.audit.Auditelement;
 import no.nav.aareg.dist.api.config.security.MaskinportenClaimsService;
-import no.nav.aareg.dist.api.consumer.aareg.mottak.AaregDistMottakConsumer;
-import no.nav.aareg.dist.api.consumer.aareg.mottak.dto.HentArbeidsforholdRequestDTO;
+import no.nav.aareg.dist.api.consumer.aareg.services.AaregServicesConsumer;
 import no.nav.aareg.dist.api.consumer.aareg.tilgangskontroll.dto.Tilgang;
-import no.nav.aareg.dist.api.domain.AaregDistMottakApiV1ToAaregDistApiV1Mapper;
 import no.nav.aareg.dist.api.domain.FinnArbeidsforholdVariabler;
 import no.nav.aareg.dist.api.domain.api.v1.Arbeidsforhold;
+import no.nav.aareg.kontrakter.v2.Arbeidsforholdstatus;
+import no.nav.aareg.kontrakter.v2.Arbeidsforholdtype;
+import no.nav.aareg.kontrakter.v2.DistDataelement;
+import no.nav.aareg.kontrakter.v2.Rapporteringsordning;
+import no.nav.aareg.kontrakter.v2.SokArbeidsforholdDistRequest;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -25,7 +29,6 @@ import static java.lang.Boolean.TRUE;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static no.nav.aareg.dist.api.config.security.MaskinportenClaimsService.CONSUMER;
 import static no.nav.aareg.dist.api.config.security.MaskinportenClaimsService.SUPPLIER;
-import static no.nav.aareg.dist.api.domain.mottak.api.v1.Identtype.FOLKEREGISTERIDENT;
 import static no.nav.aareg.dist.api.graphql.utils.GraphQLUtil.toCompactJson;
 import static no.nav.aareg.dist.api.graphql.utils.GraphQLUtil.toGraphQLRequest;
 import static no.nav.aareg.dist.api.request.RequestHeaders.CORRELATION_ID;
@@ -35,8 +38,16 @@ import static org.springframework.util.StringUtils.hasText;
 @RequiredArgsConstructor
 public class ArbeidsforholdDataService {
 
+    private static final Map<String, DistDataelement> VALGFRIE_FELTGRUPPER = Map.of(
+            "permisjoner", DistDataelement.PERMISJONER,
+            "permitteringer", DistDataelement.PERMITTERINGER,
+            "timerMedTimeloenn", DistDataelement.TIMER_MED_TIMELOENN,
+            "utenlandsopphold", DistDataelement.UTENLANDSOPPHOLD,
+            "idHistorikk", DistDataelement.ID_HISTORIKK,
+            "varsler", DistDataelement.VARSLER
+    );
 
-    private final AaregDistMottakConsumer aaregDistMottakConsumer;
+    private final AaregServicesConsumer aaregServicesConsumer;
 
     private final TilgangskontrollService tilgangskontrollService;
 
@@ -49,17 +60,10 @@ public class ArbeidsforholdDataService {
 
     public List<Arbeidsforhold> hentArbeidsforhold(FinnArbeidsforholdVariabler finnArbeidsforholdVariabler, DataFetchingEnvironment dataFetchingEnvironment) {
 
-        var hentArbeidsforholdRequest = getHentArbeidsforholdRequestDTO(finnArbeidsforholdVariabler);
+        var sokRequest = tilDistSok(finnArbeidsforholdVariabler, valgteFeltgrupper(dataFetchingEnvironment));
 
-        var arbeidsforholdliste = aaregDistMottakConsumer.hentArbeidsforhold(hentArbeidsforholdRequest).getArbeidsforhold();
-
-        if (!Objects.equals(finnArbeidsforholdVariabler.getAnsettelsesdetaljerhistorikk(), TRUE)) {
-            arbeidsforholdliste.forEach(arbeidsforhold ->
-                    arbeidsforhold.getAnsettelsesdetaljer().removeIf(ansettelsesdetaljer -> ansettelsesdetaljer.getRapporteringsmaanedTil() != null)
-            );
-        }
-
-        var tilganger = tilgangskontrollService.hentTilganger(arbeidsforholdliste, hentArbeidsforholdRequest);
+        var arbeidsforholdliste = aaregServicesConsumer.hentArbeidsforhold(sokRequest);
+        var tilganger = tilgangskontrollService.hentTilganger(arbeidsforholdliste, sokRequest);
         var filtrertArbeidsforholdliste = tilgangskontrollService.filtrerArbeidsforhold(arbeidsforholdliste, tilganger);
 
         if ((filtrertArbeidsforholdliste.size() < arbeidsforholdliste.size()) && hasText(finnArbeidsforholdVariabler.getArbeidstakerId())) {
@@ -67,41 +71,60 @@ public class ArbeidsforholdDataService {
         } else if ((filtrertArbeidsforholdliste.isEmpty() && hasText(finnArbeidsforholdVariabler.getArbeidstakerId()))) {
             loggTilgangUtenData(finnArbeidsforholdVariabler.getArbeidstakerId(), dataFetchingEnvironment, tilganger);
         } else {
-            loggTilgang(filtrertArbeidsforholdliste, dataFetchingEnvironment, tilganger);
+            loggTilgang(filtrertArbeidsforholdliste, dataFetchingEnvironment);
         }
 
-        return filtrertArbeidsforholdliste.stream()
-                .map(AaregDistMottakApiV1ToAaregDistApiV1Mapper::map)
-                .toList();
+        return filtrertArbeidsforholdliste;
     }
 
-    private static HentArbeidsforholdRequestDTO getHentArbeidsforholdRequestDTO(FinnArbeidsforholdVariabler finnArbeidsforholdVariabler) {
+    private static Set<DistDataelement> valgteFeltgrupper(DataFetchingEnvironment dataFetchingEnvironment) {
+        var feltgrupper = EnumSet.noneOf(DistDataelement.class);
+        for (var listefelt : dataFetchingEnvironment.getSelectionSet().getImmediateFields()) {
+            if (!listefelt.getName().equals("arbeidsforhold")) {
+                continue;
+            }
+            for (var felt : listefelt.getSelectionSet().getImmediateFields()) {
+                var feltgruppe = VALGFRIE_FELTGRUPPER.get(felt.getName());
+                if (feltgruppe != null) {
+                    feltgrupper.add(feltgruppe);
+                }
+            }
+        }
+        return feltgrupper;
+    }
+
+    private static SokArbeidsforholdDistRequest tilDistSok(
+            FinnArbeidsforholdVariabler finnArbeidsforholdVariabler,
+            Set<DistDataelement> feltgrupper
+    ) {
         var arbeidsforholdtyper = finnArbeidsforholdVariabler.getArbeidsforholdtype()
                 .stream()
-                .map(type -> HentArbeidsforholdRequestDTO.Arbeidsforholdtype.valueOf(type.name()))
+                .map(type -> Arbeidsforholdtype.valueOf(type.name()))
                 .collect(Collectors.toSet());
 
         var rapporteringsordninger = finnArbeidsforholdVariabler.getRapporteringsordning()
                 .stream()
-                .map(rapporteringsordning -> HentArbeidsforholdRequestDTO.Rapporteringsordning.valueOf(rapporteringsordning.name()))
+                .map(rapporteringsordning -> Rapporteringsordning.valueOf(rapporteringsordning.name()))
                 .collect(Collectors.toSet());
 
         var arbeidsforholdstatuser = finnArbeidsforholdVariabler.getArbeidsforholdstatus()
                 .stream()
-                .map(status -> HentArbeidsforholdRequestDTO.Arbeidsforholdstatus.valueOf(status.name()))
+                .map(status -> Arbeidsforholdstatus.valueOf(status.name()))
                 .collect(Collectors.toSet());
 
-        return HentArbeidsforholdRequestDTO.builder()
-                .opplysningspliktigId(finnArbeidsforholdVariabler.getOpplysningspliktigId())
-                .arbeidsstedId(finnArbeidsforholdVariabler.getArbeidsstedId())
-                .arbeidstakerId(finnArbeidsforholdVariabler.getArbeidstakerId())
-                .arbeidsforholdtyper(arbeidsforholdtyper)
-                .rapporteringsordninger(rapporteringsordninger)
-                .arbeidsforholdstatuser(arbeidsforholdstatuser)
-                .historikk(finnArbeidsforholdVariabler.getAnsettelsesdetaljerhistorikk())
-                .ansattFra(parseDate(finnArbeidsforholdVariabler.getAnsattFra()))
-                .ansattTil(parseDate(finnArbeidsforholdVariabler.getAnsattTil()))
-                .build();
+        return new SokArbeidsforholdDistRequest(
+                finnArbeidsforholdVariabler.getArbeidstakerId(),
+                finnArbeidsforholdVariabler.getArbeidsstedId(),
+                finnArbeidsforholdVariabler.getOpplysningspliktigId(),
+                arbeidsforholdtyper,
+                rapporteringsordninger,
+                arbeidsforholdstatuser,
+                parseDate(finnArbeidsforholdVariabler.getAnsattFra()),
+                parseDate(finnArbeidsforholdVariabler.getAnsattTil()),
+                TRUE.equals(finnArbeidsforholdVariabler.getAnsettelsesdetaljerhistorikk()),
+                null,
+                feltgrupper
+        );
     }
 
     private static LocalDate parseDate(String date) {
@@ -109,15 +132,14 @@ public class ArbeidsforholdDataService {
     }
 
     private void loggTilgang(
-            List<no.nav.aareg.dist.api.domain.mottak.api.v1.Arbeidsforhold> arbeidsforholdliste,
-            DataFetchingEnvironment dataFetchingEnvironment,
-            List<Tilgang> tilganger
+            List<Arbeidsforhold> arbeidsforholdliste,
+            DataFetchingEnvironment dataFetchingEnvironment
     ) {
         var arbeidstakeridentifikatorer = arbeidsforholdliste.stream()
-                .map(arbeidsforhold -> arbeidsforhold.getArbeidstaker().getGjeldendeIdent(FOLKEREGISTERIDENT))
+                .map(arbeidsforhold -> arbeidsforhold.getArbeidstaker().getIdent())
                 .collect(toUnmodifiableSet());
         var auditelement = opprettAuditelement(arbeidstakeridentifikatorer, arbeidsforholdliste.size(), dataFetchingEnvironment);
-        auditLogger.loggTilgang(auditelement, tilganger);
+        auditLogger.loggUtlevering(auditelement);
     }
 
     private void loggTilgangUtenData(

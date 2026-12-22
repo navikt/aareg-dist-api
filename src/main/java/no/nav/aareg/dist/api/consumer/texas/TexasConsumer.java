@@ -2,7 +2,6 @@ package no.nav.aareg.dist.api.consumer.texas;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import no.nav.aareg.dist.api.consumer.texas.dto.ExchangeRequest;
 import no.nav.aareg.dist.api.consumer.texas.dto.TexasResponse;
 import no.nav.aareg.dist.api.consumer.texas.dto.TokenRequest;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +28,10 @@ public class TexasConsumer {
     private String tokenEndpoint;
 
     public String hentEntraToken(String target) {
+        return hentEntraTokenMedLevetid(target).accessToken();
+    }
+
+    public TexasResponse hentEntraTokenMedLevetid(String target) {
         var tokenRequest = new TokenRequest(IDP_ENTRA, target);
 
         var response = texasRestClient.post()
@@ -43,6 +46,6 @@ public class TexasConsumer {
             throw new RuntimeException(ERROR);
         }
 
-        return response.accessToken();
+        return response;
     }
 }

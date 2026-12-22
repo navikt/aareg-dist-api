@@ -1,7 +1,7 @@
 package no.nav.aareg.dist.api;
 
 import no.nav.aareg.dist.api.wiremock.WireMockStubs;
-import no.nav.aareg.dist.api.wiremock.aareg.mottak.AaregDistMottakStub;
+import no.nav.aareg.dist.api.wiremock.aareg.services.AaregServicesStub;
 import no.nav.aareg.dist.api.wiremock.aareg.tilgangskontroll.AaregTilgangskontrollStub;
 import no.nav.aareg.dist.api.wiremock.maskinporten.MaskinportenStub;
 import no.nav.aareg.dist.api.wiremock.texas.TexasStub;
@@ -13,7 +13,7 @@ import org.springframework.test.context.ActiveProfiles;
 @WireMockStubs({
         MaskinportenStub.class,
         TexasStub.class,
-        AaregDistMottakStub.class,
+        AaregServicesStub.class,
         AaregTilgangskontrollStub.class
 })
 @SpringBootTest(
@@ -24,7 +24,7 @@ import org.springframework.test.context.ActiveProfiles;
 public class DistApiTest {
 
     protected MaskinportenStub maskinportenStub;
-    protected AaregDistMottakStub aaregDistMottakStub;
+    protected AaregServicesStub aaregServicesStub;
     protected TexasStub texasStub;
     protected AaregTilgangskontrollStub aaregTilgangskontrollStub;
 }

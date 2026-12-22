@@ -16,11 +16,11 @@ app:
   url:
     aareg:
       tilgangskontroll: http://localhost:${wiremock.server.port}/aareg-tilgangskontroll
-      dist.mottak: http://localhost:${wiremock.server.port}/aareg-dist-mottak
+      services: http://localhost:${wiremock.server.port}
 
   scope:
     aareg.tilgangskontroll: "api://test/.default"
-    aareg.dist.mottak: "api://test/.default"
+    aareg.services: "api://dev-fss.arbeidsforhold.aareg-services-nais/.default"
 
 spring:
   main:
