@@ -1,6 +1,7 @@
 package no.nav.aareg.dist.api.graphql;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.http.Fault;
 import graphql.execution.AbortExecutionException;
 import graphql.execution.InputMapDefinesTooManyFieldsException;
 import graphql.schema.CoercingParseValueException;
@@ -90,6 +91,8 @@ class FinnArbeidsforholdTest extends GraphQLTestBase {
             AKTIV,
             AVSLUTTET
     );
+
+    private static final String TILGANGSKONTROLL_PATH = "/aareg-tilgangskontroll/api/v1/kontroller";
 
     private final ArbeidsforholdDistTestdataBuilder testdataBuilder = new ArbeidsforholdDistTestdataBuilder();
 
@@ -348,6 +351,72 @@ class FinnArbeidsforholdTest extends GraphQLTestBase {
 
         bekreftIntegrasjonsfeilUtenAudit();
         WireMock.verify(2, WireMock.postRequestedFor(WireMock.urlPathEqualTo(PATH)));
+    }
+
+    @Test
+    void returnerer_intern_feil_naar_forbindelsen_til_aareg_services_brytes() {
+        WireMock.stubFor(WireMock.post(WireMock.urlPathEqualTo(PATH))
+                .atPriority(1)
+                .willReturn(WireMock.aResponse().withFault(Fault.EMPTY_RESPONSE)));
+
+        bekreftIntegrasjonsfeilUtenAudit();
+        WireMock.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo(PATH)));
+    }
+
+    @Test
+    void kaller_ikke_aareg_services_naar_texas_svarer_uten_token() {
+        WireMock.stubFor(WireMock.post(WireMock.urlPathEqualTo("/texas/token"))
+                .atPriority(1)
+                .willReturn(WireMock.okJson("{}")));
+
+        bekreftIntegrasjonsfeilUtenAudit();
+        WireMock.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo("/texas/token")));
+        WireMock.verify(0, WireMock.postRequestedFor(WireMock.urlPathEqualTo(PATH)));
+    }
+
+    @Test
+    void utleverer_ikke_data_naar_tilgangskontroll_svarer_med_tjenestefeil() {
+        aaregServicesStub.setArbeidsforholdResponse(List.of(testdataBuilder.defaultArbeidsforhold().build()));
+        WireMock.stubFor(WireMock.post(WireMock.urlPathEqualTo(TILGANGSKONTROLL_PATH))
+                .atPriority(1)
+                .willReturn(WireMock.serverError()));
+
+        bekreftIntegrasjonsfeilUtenAudit();
+        WireMock.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo(TILGANGSKONTROLL_PATH)));
+    }
+
+    @Test
+    void utleverer_ikke_data_naar_tilgangskontroll_avviser_forespoerselen() {
+        aaregServicesStub.setArbeidsforholdResponse(List.of(testdataBuilder.defaultArbeidsforhold().build()));
+        WireMock.stubFor(WireMock.post(WireMock.urlPathEqualTo(TILGANGSKONTROLL_PATH))
+                .atPriority(1)
+                .willReturn(WireMock.badRequest()));
+
+        bekreftIntegrasjonsfeilUtenAudit();
+        WireMock.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo(TILGANGSKONTROLL_PATH)));
+    }
+
+    @Test
+    void utleverer_ikke_data_naar_tilgangskontroll_returnerer_tom_liste() {
+        aaregServicesStub.setArbeidsforholdResponse(List.of(testdataBuilder.defaultArbeidsforhold().build()));
+        WireMock.stubFor(WireMock.post(WireMock.urlPathEqualTo(TILGANGSKONTROLL_PATH))
+                .atPriority(1)
+                .willReturn(WireMock.okJson("""
+                        {"tilganger":[]}
+                        """)));
+
+        bekreftIntegrasjonsfeilUtenAudit();
+        WireMock.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo(TILGANGSKONTROLL_PATH)));
+    }
+
+    @Test
+    void avviser_treff_med_manglende_arbeidstaker_foer_tilgangskontroll() {
+        aaregServicesStub.svar(null, 200, """
+                {"arbeidsforhold":[{}]}
+                """);
+
+        bekreftIntegrasjonsfeilUtenAudit();
+        WireMock.verify(0, WireMock.postRequestedFor(WireMock.urlPathEqualTo(TILGANGSKONTROLL_PATH)));
     }
 
     @Test
